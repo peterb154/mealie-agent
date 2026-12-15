@@ -19,8 +19,8 @@ services:
     build:
       context: .
       args:
-        # Stamp the current git SHA into the image so /api/health can report it
-        # and n8n's deploy workflow can verify the new commit actually landed.
+        # Stamp the current git SHA into the image so /api/health can report it.
+        # deploy/autodeploy.sh sets it.
         GIT_SHA: ${GIT_SHA:-dev}
     depends_on:
       db:
@@ -29,12 +29,6 @@ services:
       - .env
     environment:
       STRANDS_PG_DSN: postgresql://strands:strands@db:5432/strands
-      DEPLOY_TRIGGER: /opt/mealie-agent/.deploy-trigger
-    volumes:
-      # Mount the host's repo checkout so /api/deploy can touch the
-      # trigger file there. A host-side systemd path unit watches for
-      # changes and handles git pull + rebuild. No docker.sock needed.
-      - .:/opt/mealie-agent
     ports:
       - "8000:8000"
     restart: unless-stopped

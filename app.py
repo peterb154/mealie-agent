@@ -121,9 +121,8 @@ app = make_app(
     prompt_store=prompts,
     auth_verifier=verify_mealie_jwt,
     cache_agents=False,  # user JWTs rotate — rebuild per request
-    deploy=True,
-    # GIT_SHA is baked in at build time via docker-compose build-arg from the
-    # host's git checkout. Falls back to 'dev' outside of a built image.
+    # GIT_SHA is baked in at build time: deploy/autodeploy.sh passes it to the
+    # docker-compose build-arg. Falls back to 'dev' outside of a built image.
     health_info=lambda: {"commit": os.environ.get("GIT_SHA", "dev")},
     health_path="/api/health",
     lifespan=_mcp_app.lifespan if _mcp_app else None,
