@@ -92,9 +92,9 @@ fronts everything; Cloudflare is not in this path.
   recipe detail endpoint.
 - **Prompts on disk win on deploy** — `PgPromptStore.seed_from_dir`
   respects file mtime; live API edits persist until the next deploy.
-- **`GIT_SHA` build-arg, not runtime** — `deploy.sh` exports the short
-  commit SHA before `docker compose up -d --build`. `/api/health`
-  reports it so n8n's deploy workflow can verify landings.
+- **`GIT_SHA` build-arg, not runtime** — `deploy/autodeploy.sh` sets the
+  short commit SHA for `docker compose up -d --build`. `/api/health`
+  reports it, so you can tell which commit is live.
 
 ## Tool registry (for the record)
 
@@ -131,13 +131,25 @@ fronts everything; Cloudflare is not in this path.
 
 ## Deploying changes
 
-Push to `main` — n8n receives the webhook and calls
-`POST /api/deploy` on this agent. That writes `/opt/mealie-agent/.deploy-trigger`;
-the host's systemd `mealie-agent-deploy.path` unit fires
-`.service` which runs `deploy.sh` with `GIT_SHA` exported. A
-`docker compose up -d --build` rebuilds the image and restarts the
-container. Verify with `curl https://mealie-agent.epetersons.com/api/health`
+Push to `main`. CT 114 polls GitHub: `mealie-agent-autodeploy.timer` runs
+`deploy/autodeploy.sh` on the LXC host every 2 minutes. If `origin/main`
+moved since the last successful deploy (`/var/lib/mealie-agent-deployed`),
+it fast-forwards and runs `docker compose up -d --build` with `GIT_SHA` set.
+It runs on the host, so the rebuild can't kill it. No webhook, no deploy
+endpoint. Verify with `curl https://mealie-agent.epetersons.com/api/health`
 — the `commit` field should match the short SHA you pushed.
+
+Manual deploy, or to skip the 2-minute wait:
+
+```bash
+ssh root@proxmox.epetersons.com 'pct exec 114 -- systemctl start mealie-agent-autodeploy'
+ssh root@proxmox.epetersons.com 'pct exec 114 -- journalctl -u mealie-agent-autodeploy -n 50'
+```
+
+Start the unit rather than running the script: systemd waits for a timer
+run that's already going, logs to the journal, and alerts if it fails.
+`bootstrap-lxc.sh` installs the units on fresh LXCs; after that, unit
+changes in `deploy/` are copied to `/etc/systemd/system/` by hand.
 
 Prompt-only changes (no code): push the `.md` file and redeploy. The
 on-disk file wins because its mtime is newer than the DB row.
