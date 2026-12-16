@@ -16,8 +16,9 @@ main() {
   GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
   # Every deploy builds a new image (GIT_SHA changes); drop the dangling old ones.
   docker image prune -f >/dev/null
-  # Build cache isn't dangling, so image prune leaves it; a week keeps rebuilds fast.
-  docker builder prune -f --filter until=168h >/dev/null
+  # Build cache isn't dangling, so image prune leaves it. An age filter didn't
+  # shrink it (it's all recently used); cap its size instead.
+  docker builder prune -f --max-used-space 2gb >/dev/null
   echo "$target" > "$STATE"
   echo "deployed ${target:0:7}"
 }
