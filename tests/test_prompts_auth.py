@@ -76,7 +76,13 @@ def test_right_token_works(client):
 def test_no_admin_token_means_no_routes():
     client = _client()
     assert client.get("/prompts").status_code == 404
-    assert client.put("/prompts/rules", json={"body": "x"}).status_code in (404, 405)
+    assert client.put("/prompts/rules", json={"body": "x"}).status_code == 404
+
+
+def test_blank_admin_token_counts_as_unset(monkeypatch):
+    monkeypatch.setenv("PROMPTS_ADMIN_TOKEN", "   ")
+    client = _client()
+    assert client.get("/prompts", headers={"Authorization": "Bearer    "}).status_code == 404
 
 
 def test_docs_off_by_default(client):

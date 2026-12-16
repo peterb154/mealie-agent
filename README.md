@@ -163,7 +163,7 @@ it takes effect on the next request):
 
 ```bash
 cd /opt/mealie-agent
-AUTH="Authorization: Bearer $(grep ^PROMPTS_ADMIN_TOKEN= .env | cut -d= -f2-)"
+AUTH="Authorization: Bearer $(grep ^PROMPTS_ADMIN_TOKEN= .env | cut -d= -f2- | tr -d "\"'")"
 curl -sf -H "$AUTH" http://127.0.0.1:8000/prompts/rules > /tmp/rules.live.json
 python3 -c 'import json;print(json.dumps({"body":open("prompts/rules.md").read()}))' \
   | curl -sf -X PUT -H "$AUTH" -H 'Content-Type: application/json' \

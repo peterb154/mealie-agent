@@ -430,7 +430,7 @@ def _register_prompt_endpoints(
     so these are admin routes. No token configured means no routes, not open
     routes: an app that forgets the env var must not end up public.
     """
-    admin_token = os.environ.get("PROMPTS_ADMIN_TOKEN", "")
+    admin_token = os.environ.get("PROMPTS_ADMIN_TOKEN", "").strip()
     if not admin_token:
         logger.warning("PROMPTS_ADMIN_TOKEN not set: /prompts endpoints are disabled")
         return
@@ -481,7 +481,7 @@ def _register_deploy_endpoint(app: FastAPI) -> None:
     .service fires deploy.sh). The endpoint itself is ~instant: auth
     check, write timestamp, return. No Popen, no sleep, no race.
     """
-    deploy_token = os.environ.get("DEPLOY_TOKEN", "")
+    deploy_token = os.environ.get("DEPLOY_TOKEN", "").strip()
     deploy_trigger = os.environ.get("DEPLOY_TRIGGER", "/opt/app/.deploy-trigger")
 
     @app.post("/api/deploy")
