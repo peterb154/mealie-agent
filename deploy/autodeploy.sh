@@ -14,12 +14,14 @@ main() {
   git merge -q --ff-only "$target"
   # docker-compose.yml passes GIT_SHA as a build arg; /api/health reports it.
   GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
+  # Record the deploy before housekeeping: a failed prune still fails the
+  # unit (and alerts), but can't make every tick rebuild the same commit.
+  echo "$target" > "$STATE"
   # Every deploy builds a new image (GIT_SHA changes); drop the dangling old ones.
   docker image prune -f >/dev/null
   # Build cache isn't dangling, so image prune leaves it. An age filter didn't
   # shrink it (it's all recently used); cap its size instead.
   docker builder prune -f --max-used-space 2gb >/dev/null
-  echo "$target" > "$STATE"
   echo "deployed ${target:0:7}"
 }
 # A function, so the pull can replace this file while it runs.
