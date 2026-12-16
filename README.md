@@ -90,8 +90,14 @@ fronts everything; Cloudflare is not in this path.
   Mealie's `/api/recipes/{id}` is always null; real data lives under
   `/api/users/self/ratings`. `top_rated_recipes` joins that with the
   recipe detail endpoint.
-- **Prompts on disk win on deploy** — `PgPromptStore.seed_from_dir`
-  respects file mtime; live API edits persist until the next deploy.
+- **The DB wins over prompts on disk** — `PgPromptStore.seed_from_dir`
+  only writes rows that don't exist yet, so editing `prompts/*.md` doesn't
+  change a running agent. Push the new body via `PUT /prompts/{name}`.
+- **`/prompts` is admin-only** — the hostname is public (the recipes page
+  loads `static/shim.js`), so the routes need
+  `Authorization: Bearer $PROMPTS_ADMIN_TOKEN` and aren't registered at
+  all without it. `/docs` and `/openapi.json` are off unless
+  `STRANDS_PG_DOCS=1`.
 - **`GIT_SHA` build-arg, not runtime** — `deploy/autodeploy.sh` sets the
   short commit SHA for `docker compose up -d --build`. `/api/health`
   reports it, so you can tell which commit is live.
@@ -151,8 +157,18 @@ run that's already going, logs to the journal, and alerts if it fails.
 `bootstrap-lxc.sh` installs the units on fresh LXCs; after that, unit
 changes in `deploy/` are copied to `/etc/systemd/system/` by hand.
 
-Prompt-only changes (no code): push the `.md` file and redeploy. The
-on-disk file wins because its mtime is newer than the DB row.
+Prompt-only changes (no code): a deploy won't update an existing DB row.
+Push it from CT 114 (back up the live row first; `cache_agents=False`, so
+it takes effect on the next request):
+
+```bash
+cd /opt/mealie-agent
+AUTH="Authorization: Bearer $(grep ^PROMPTS_ADMIN_TOKEN= .env | cut -d= -f2-)"
+curl -sf -H "$AUTH" http://127.0.0.1:8000/prompts/rules > /tmp/rules.live.json
+python3 -c 'import json;print(json.dumps({"body":open("prompts/rules.md").read()}))' \
+  | curl -sf -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+      --data-binary @- http://127.0.0.1:8000/prompts/rules
+```
 
 ## Upgrading the strands-pg framework
 
