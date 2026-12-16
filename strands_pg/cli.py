@@ -10,12 +10,15 @@ Usage:
     strands-pg-chat --session-id brian@example.com
     strands-pg-chat --prompts                    # list prompts on the agent
     strands-pg-chat --put-prompt rules ./rules.md
+
+The prompt commands send ``$PROMPTS_ADMIN_TOKEN`` as a bearer token.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -60,8 +63,13 @@ def _chat(url: str, session_id: str) -> int:
             return 0
 
 
+def _admin_headers() -> dict[str, str]:
+    token = os.environ.get("PROMPTS_ADMIN_TOKEN", "")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def _list_prompts(url: str) -> int:
-    with httpx.Client(base_url=url, timeout=TIMEOUT_SEC) as client:
+    with httpx.Client(base_url=url, timeout=TIMEOUT_SEC, headers=_admin_headers()) as client:
         resp = client.get("/prompts")
     resp.raise_for_status()
     for p in resp.json():
@@ -74,7 +82,7 @@ def _list_prompts(url: str) -> int:
 def _put_prompt(url: str, name: str, source: str) -> int:
     path = Path(source)
     body = path.read_text(encoding="utf-8") if path.exists() else source
-    with httpx.Client(base_url=url, timeout=TIMEOUT_SEC) as client:
+    with httpx.Client(base_url=url, timeout=TIMEOUT_SEC, headers=_admin_headers()) as client:
         resp = client.put(f"/prompts/{name}", json={"body": body})
     if resp.status_code != 200:
         print(f"! {resp.status_code}: {resp.text}", file=sys.stderr)
