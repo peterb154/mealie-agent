@@ -23,9 +23,7 @@ COPY migrations/   /app/migrations/
 COPY app.py       /app/
 COPY mcp_server.py /app/
 COPY tools/       /app/tools/
-COPY prompts/     /app/prompts/
 COPY scripts/     /app/scripts/
-COPY static/      /app/static/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
