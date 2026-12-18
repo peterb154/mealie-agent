@@ -73,17 +73,15 @@ jobs:
       # discriminates: with that COPY removed the build succeeds and this
       # step fails with ModuleNotFoundError.
       #
-      # app.py is compiled rather than imported — it builds a
-      # PgPromptStore at module scope, so importing it needs a database,
-      # and a check that fails without one can't tell a missing file from
-      # a missing DSN.
+      # MCP_SHARED_SECRET makes app.py build and mount the MCP server;
+      # nothing at import time touches the database.
       - name: Verify the image is complete
         run: |
-          docker run --rm --entrypoint python mealie-agent:ci -c "
-          import py_compile, pathlib
-          import mcp_server  # pulls in tools/* and strands_pg/*
-          py_compile.compile('/app/app.py', doraise=True)
-          for d in ('prompts', 'static', 'migrations', 'scripts'):
+          docker run --rm -e MCP_SHARED_SECRET=ci --entrypoint python mealie-agent:ci -c "
+          import pathlib
+          import app  # pulls in mcp_server, tools/* and strands_pg/*
+          assert '/mcp' in {r.path for r in app.app.routes}, 'MCP not mounted'
+          for d in ('migrations', 'scripts'):
               p = pathlib.Path('/app') / d
               assert p.is_dir() and any(p.iterdir()), f'{d}/ missing or empty in the image'
           print('image contents OK')
