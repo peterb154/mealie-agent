@@ -163,7 +163,7 @@ main() {
 
     log "done. next steps:"
     log "  cd $(dirname "$(readlink -f "$0")")"
-    log "  cp .env.example .env  # edit AWS keys, model ID, etc."
+    log "  cp .env.example .env  # edit AWS keys, MEALIE_URL, MCP_SHARED_SECRET"
     log "  docker compose up -d --build"
 }
 

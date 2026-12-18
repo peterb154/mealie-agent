@@ -1,16 +1,17 @@
 """Mealie MCP server — multi-user federated mount for mcp-gateway (claude.ai).
 
-Reuses the same tool implementations the chat agent uses (tools/*.py are
-strands ``@tool`` factories; the original callables are recovered via
-``__wrapped__``) and registers them with FastMCP under ``mealie_*`` names.
+The tool implementations live in tools/*.py as strands ``@tool`` factories
+(written for the retired Chef Rex chat agent); the original callables are
+recovered via ``__wrapped__`` and registered with FastMCP under
+``mealie_*`` names.
 
 Identity (multi-user): the gateway forwards the Cloudflare Access email as
 ``X-MCP-User`` on every request. That maps to a per-user Mealie API token
 in the ``mcp_user_tokens`` table; the token is introspected (lazily, cached
-with a TTL per email) via the same ``verify_mealie_jwt`` the chat UI uses,
-so calls run under that user's Mealie RBAC and their memory namespaces
-resolve to the exact ``user:{email}`` / ``household:{id}`` namespaces Chef
-Rex reads. An unknown email is an error — never someone else's data.
+with a TTL per email) via ``verify_mealie_jwt``, so calls run under that
+user's Mealie RBAC. Memory namespaces come from the Mealie user the token
+belongs to (``user:{email}`` / ``household:{id}``), not from the header.
+An unknown email is an error — never someone else's data.
 
 Security: when ``MCP_SHARED_SECRET`` is set (production), EVERY tool call
 must present it as ``X-MCP-Secret`` — identity determines what reads

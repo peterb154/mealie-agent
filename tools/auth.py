@@ -1,13 +1,12 @@
-"""Mealie JWT auth-verifier.
+"""Mealie token introspection.
 
-Given a bearer token, forward it to Mealie's ``/api/users/self`` to
-validate. Mealie returns 200 + the user doc if the token is real, else
-401. We translate that into the ``(token) -> dict | None`` shape the
-strands-pg ``make_app(auth_verifier=...)`` expects.
+Given a Mealie token, forward it to ``/api/users/self`` to validate.
+Mealie returns 200 + the user doc if the token is real, else 401. The MCP
+server uses this to turn a provisioned token into an identity.
 
 Returned context:
     session_id     — "user:{id}"  (stable across email changes)
-    email          — for display + identity file lookup
+    email          — personal memory namespace (``user:{email}``)
     user_id        — Mealie user UUID
     household_id   — used for household-scope memory namespace
     group_id       — parent group UUID (usually 1 group per install)

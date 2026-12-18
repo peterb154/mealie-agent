@@ -1,24 +1,20 @@
 """Integration tests for the multi-user MCP server.
 
-Runs a mock Mealie and the real MCP server (mounted via make_app(lifespan)
-exactly like app.py) over real streamable-http. No Postgres needed — the
+Runs a mock Mealie and the real MCP server (mounted via app.build_app,
+exactly like production) over real streamable-http. No Postgres needed — the
 memory store and token lookup are injected.
 
 Run:  uv run --with-requirements requirements.txt --with pytest -m pytest tests/
 """
 
 import asyncio
-import os
 import socket
 import threading
 import time
 from datetime import datetime
 from types import SimpleNamespace
 
-# Env BEFORE importing mcp_server (module reads env at import).
-os.environ["MEALIE_API_TOKEN"] = "tok-brian"
-os.environ["MCP_SHARED_SECRET"] = "sekrit"
-
+# MEALIE_API_TOKEN / MCP_SHARED_SECRET come from conftest.py.
 import pytest
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException
@@ -26,7 +22,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 
 import mcp_server
-from strands_pg.api import make_app
+from app import build_app
 
 USERS = {
     "tok-brian": {
@@ -156,16 +152,6 @@ def _serve(app, port):
 STUB_STORE = StubMemoryStore()
 
 
-def _build_app(mcp):
-    mcp_app = mcp.http_app(path="/")
-    app = make_app(
-        lambda session_id, context=None: (_ for _ in ()).throw(RuntimeError("unused")),
-        lifespan=mcp_app.lifespan,
-    )
-    app.mount("/mcp", mcp_app)
-    return app
-
-
 @pytest.fixture(scope="module")
 def urls():
     """(secret_mode_url, dev_mode_url) — both servers up, one mock Mealie."""
@@ -179,7 +165,7 @@ def urls():
 
     # Secret (production/multi-user) mode — config captured at build time.
     secret_mcp = mcp_server.build_mcp(memory_store=STUB_STORE, token_lookup=TOKENS.get)
-    _serve(_build_app(secret_mcp), secret_port)
+    _serve(build_app(secret_mcp), secret_port)
 
     # Dev (no-secret) mode.
     mcp_server.MCP_SHARED_SECRET = ""
@@ -187,7 +173,7 @@ def urls():
         dev_mcp = mcp_server.build_mcp(memory_store=STUB_STORE, token_lookup=TOKENS.get)
     finally:
         mcp_server.MCP_SHARED_SECRET = "sekrit"
-    _serve(_build_app(dev_mcp), dev_port)
+    _serve(build_app(dev_mcp), dev_port)
 
     return (
         f"http://127.0.0.1:{secret_port}/mcp/",
