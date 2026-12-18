@@ -80,8 +80,13 @@ Push to `main`. CT 114 polls GitHub: `mealie-agent-autodeploy.timer` runs
 `deploy/autodeploy.sh` on the LXC host every 2 minutes. If `origin/main`
 moved since the last successful deploy (`/var/lib/mealie-agent-deployed`),
 it fast-forwards and runs `docker compose up -d --build` with `GIT_SHA` set.
-Verify from the LAN with `curl http://192.168.0.24:8000/api/health`: the
-`commit` field should match the short SHA you pushed.
+Verify on CT 114 itself, since `:8000` is firewalled to the gateway:
+
+```bash
+ssh root@192.168.0.24 'curl -s http://127.0.0.1:8000/api/health'
+```
+
+The `commit` field should match the short SHA you pushed.
 
 Manual deploy, or to skip the 2-minute wait:
 
